@@ -1,5 +1,6 @@
 # HealthAssist AI 🩺🤖
 
+[![CI](https://github.com/lalit-mittal49/health-assistant-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/lalit-mittal49/health-assistant-ai/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688.svg)](https://fastapi.tiangolo.com/)
@@ -264,5 +265,6 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 ## 👨‍💻 Author
 
 **Lalit Mittal** — AI / GenAI & Full-Stack Developer  
+- Portfolio: [lalit-mittal49.github.io](https://lalit-mittal49.github.io)  
 - GitHub: [@lalit-mittal49](https://github.com/lalit-mittal49)  
 - LinkedIn: [linkedin.com/in/mittal-lalit](https://www.linkedin.com/in/mittal-lalit)
