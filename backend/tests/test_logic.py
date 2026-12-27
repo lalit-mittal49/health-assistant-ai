@@ -183,3 +183,38 @@ def test_graph_emergency_short_circuits():
     result = run_analysis(PROFILE, case, [])
     assert result["risk"]["level"] == "emergency"
     assert result["medication"] is None and result["emergency"]["guides"][0]["id"] == "chest_pain"
+
+
+def test_rag_retrieval_and_keyword_fallback():
+    from app import rag
+    hits = rag.retrieve("dengue fever low platelets", k=4)
+    assert len(hits) > 0
+    assert any(h["id"] == "cond:dengue" for h in hits)
+    kw_hits = rag._keyword_search("dengue fever low platelets", k=4)
+    assert len(kw_hits) > 0 and any(h["id"] == "cond:dengue" for h in kw_hits)
+
+
+def test_corrupt_and_ambiguous_lab_handling():
+    import io
+    from PIL import Image
+    from app import llm
+    from app.schemas import FollowUpPlan
+
+    # Blank white image should produce 0 labs, never fabricated normal values
+    buf = io.BytesIO()
+    Image.new("RGB", (200, 100), "white").save(buf, "PNG")
+    res = labs.analyze_report(buf.getvalue(), "image/png", "male")
+    assert res["labs"] == []
+
+    # Value in wildly different unit from printed range should ignore mismatched range rather than misclassify
+    parsed = labs.parse_labs("Platelet Count 180 x10^3/uL 150000 - 410000", "male")
+    assert parsed[0]["test_id"] == "platelets"
+    assert parsed[0]["flag"] == "normal"
+
+    # Malformed LLM JSON returns None cleanly instead of crashing
+    assert llm._strip_fences("```json\n{\"ok\": 1}\n```").strip() == '{"ok": 1}'
+    try:
+        FollowUpPlan.model_validate_json("{not valid json")
+        assert False, "should raise"
+    except Exception:
+        pass

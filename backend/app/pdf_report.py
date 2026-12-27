@@ -64,7 +64,7 @@ def _chart(story, chart, title):
         story += _bullets(chart["tips"])
 
 
-def build_pdf(result: dict, case_id: int) -> bytes:
+def build_pdf(result: dict, case_id: int, clinician_review: dict | None = None) -> bytes:
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=14 * mm, bottomMargin=14 * mm,
                             title=f"Healthcare report #{case_id}")
@@ -176,6 +176,14 @@ def build_pdf(result: dict, case_id: int) -> bytes:
             _chart(s, d["natural"], "12. 7-day natural plan (no medicines)")
         else:
             s.append(P("Natural (no-medicine) plan: " + d["natural_reason"], SMALL))
+
+    if clinician_review:
+        s.append(P("13. Clinician review & sign-off", H2))
+        s.append(_table([
+            ["Decision", clinician_review.get("decision", "").upper(), "Reviewed at", clinician_review.get("reviewed_at", "-")],
+            ["Reviewer", clinician_review.get("reviewer_email", "-"), "Verified diagnosis", clinician_review.get("verified_diagnosis") or "-"],
+            ["Clinical notes", clinician_review.get("clinical_notes", ""), "Medication adjustments", clinician_review.get("medication_adjustments") or "None"],
+        ], [32 * mm, 55 * mm, 35 * mm, 53 * mm], header=False))
 
     s.append(P("References / evidence", H2))
     s += [P(f"• {ref['title']} - {ref['source']}", SMALL) for ref in result["references"]]

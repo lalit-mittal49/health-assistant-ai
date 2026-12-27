@@ -132,7 +132,8 @@ def parse_labs(text: str, sex: str) -> list[dict]:
     excludes = lab_data().get("exclude", {})
     found: dict[str, dict] = {}
     index = _alias_index()
-    for line in text.splitlines():
+    lines = text.splitlines()
+    for idx, line in enumerate(lines):
         low = line.lower()
         for alias, test in index:
             m = re.search(rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])", low)
@@ -144,6 +145,16 @@ def parse_labs(text: str, sex: str) -> list[dict]:
                 break
             rest = re.sub(r"\([^)]*\)", " ", low[m.end():])
             num = _NUM.search(rest)
+            if not num and not rest.strip():
+                # Multi-column PDF tables often emit test name, value, unit, and range on consecutive lines
+                lookahead = []
+                for nxt in lines[idx + 1: idx + 4]:
+                    nxt_low = nxt.strip().lower()
+                    if any(re.search(rf"(?<![a-z0-9]){re.escape(a)}(?![a-z0-9])", nxt_low) for a, _ in index):
+                        break
+                    lookahead.append(nxt_low)
+                rest = re.sub(r"\([^)]*\)", " ", " ".join(lookahead))
+                num = _NUM.search(rest)
             if not num:
                 break
             value = _to_float(num.group(1))

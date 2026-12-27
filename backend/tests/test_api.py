@@ -131,3 +131,92 @@ def test_login_lockout():
     for _ in range(5):
         assert client.post("/api/auth/login", json={"email": "lock@test.com", "password": "wrong"}).status_code == 401
     assert client.post("/api/auth/login", json={"email": "lock@test.com", "password": "secret123"}).status_code == 429
+
+
+def test_rbac_clinician_review_and_audit_chain():
+    # Patient cannot self-register as clinician without valid invite code
+    bad_clin = client.post("/api/auth/register", json={
+        "email": "fake.doc@test.com", "password": "secret123", "role": "clinician", "invite_code": "WRONG"
+    })
+    assert bad_clin.status_code == 403
+
+    # Register patient and create analyzed case
+    pat_h = _register("rbac.pat@test.com")
+    client.put("/api/profile", json=PROFILE, headers=pat_h)
+    cid = client.post("/api/cases", json={"complaint": "Fever with joint pain and rash", "duration": "3 days", "severity": 7}, headers=pat_h).json()["id"]
+    assert client.post(f"/api/cases/{cid}/analyze", headers=pat_h).status_code == 200
+
+    # Patient is blocked from clinician endpoints (403)
+    assert client.get("/api/clinician/cases", headers=pat_h).status_code == 403
+
+    # Register legitimate clinician with invite code
+    clin_r = client.post("/api/auth/register", json={
+        "email": "dr.sharma@test.com", "password": "secret123", "role": "clinician", "invite_code": get_settings().clinician_invite_code
+    })
+    assert clin_r.status_code == 200 and clin_r.json()["role"] == "clinician"
+    clin_h = {"Authorization": f"Bearer {clin_r.json()['token']}"}
+
+    queue = client.get("/api/clinician/cases", headers=clin_h).json()
+    assert any(item["id"] == cid for item in queue)
+
+    # Clinician submits review
+    rev = client.post(f"/api/clinician/cases/{cid}/review", json={
+        "decision": "approved",
+        "clinical_notes": "Agree with high-risk triage. Order NS1 and CBC repeat.",
+        "verified_diagnosis": "Suspected Dengue Fever",
+        "medication_adjustments": "Continue Paracetamol only; avoid NSAIDs",
+    }, headers=clin_h)
+    assert rev.status_code == 200
+    assert rev.json()["clinician_review"]["decision"] == "approved"
+
+    # Patient sees clinician review in case & exported PDF
+    pat_case = client.get(f"/api/cases/{cid}", headers=pat_h).json()
+    assert pat_case["clinician_review"]["verified_diagnosis"] == "Suspected Dengue Fever"
+    pdf = client.get(f"/api/cases/{cid}/report.pdf", headers=pat_h)
+    assert pdf.status_code == 200 and b"Clinician review" in b"".join(
+        page.get_text().encode() for page in fitz.open(stream=pdf.content, filetype="pdf")
+    )
+
+    # State transition guard: cannot post answers after case is analyzed
+    assert client.post(f"/api/cases/{cid}/answers", json={"answers": [{"question": "Q?", "answer": "yes"}]}, headers=pat_h).status_code == 409
+
+    # Tamper-evident audit chain verification
+    verify = client.get("/api/audit/verify", headers=pat_h).json()
+    assert verify["valid"] is True and verify["verified_entries"] == verify["total_entries"] and verify["total_entries"] > 0
+
+
+def test_oversize_upload_and_audit_tamper_detection():
+    from app.db import SessionLocal
+    from app.models import AuditLog
+    from app.security import verify_audit_chain
+
+    h = _register("size@test.com")
+    client.put("/api/profile", json=PROFILE, headers=h)
+    cid = client.post("/api/cases", json={"complaint": "Cough and fever", "duration": "2 days", "severity": 4}, headers=h).json()["id"]
+
+    # Oversize > 10MB returns 413
+    big_payload = b"%PDF-" + b"0" * (10 * 1024 * 1024 + 64)
+    r = client.post(f"/api/cases/{cid}/reports", files={"file": ("big.pdf", big_payload, "application/pdf")}, headers=h)
+    assert r.status_code == 413
+
+    # Verify DiagnosticReportSchema compliance
+    from app.schemas import DiagnosticReportSchema
+    analyzed = client.post(f"/api/cases/{cid}/analyze", headers=h).json()["result"]
+    validated = DiagnosticReportSchema.model_validate(analyzed)
+    assert validated.disclaimer == analyzed["disclaimer"]
+
+    # Verify tampering with an audit row breaks chain verification
+    db = SessionLocal()
+    try:
+        assert verify_audit_chain(db)["valid"] is True
+        first_row = db.query(AuditLog).order_by(AuditLog.id.asc()).first()
+        orig_action = first_row.action
+        first_row.action = "tampered_action"
+        db.commit()
+        res = verify_audit_chain(db)
+        assert res["valid"] is False and res["broken_at_id"] == first_row.id
+        first_row.action = orig_action
+        db.commit()
+        assert verify_audit_chain(db)["valid"] is True
+    finally:
+        db.close()

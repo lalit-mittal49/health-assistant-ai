@@ -1,0 +1,28 @@
+# Secrets and local state (NEVER bake into image)
+backend/.env
+backend/.env.*
+*.env
+backend/storage/
+storage/
+*.db
+*.sqlite
+*.sqlite3
+
+# Local envs & build caches
+backend/.venv/
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+frontend/node_modules/
+node_modules/
+frontend/dist/
+
+# Large documentation / poster artifacts not needed in runtime container
+*.pdf
+*.pptx
+*.png
+*.jpg
+.git/
+.github/
+*.bat

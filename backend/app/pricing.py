@@ -320,7 +320,7 @@ def _best_match(offers: list[dict], liquid: bool = False) -> dict | None:
             return 1
         return 0 if (o["unit"] == "ml") == liquid else 2
 
-    return min(offers, key=lambda o: (-o["match"], o["combo"], form_rank(o), o["extras"], not o["starts"], o["per_unit"] or o["price"]))
+    return min(offers, key=lambda o: (o["combo"], form_rank(o), -o["match"], o["extras"], not o["starts"], o["per_unit"] or o["price"]))
 
 
 def _cheapest(best: list[dict]) -> tuple[dict | None, str]:

@@ -46,6 +46,7 @@ def _out(db: Session, c: Case) -> dict:
                      "count": len(dec(r.labs_enc, {}).get("labs", []))} for r in reports],
         "emergency": emergency.payload([g for g in flags if g]) if flags else None,
         "result": dec(c.result_enc),
+        "clinician_review": dec(c.clinician_review_enc),
     }
 
 
@@ -98,6 +99,8 @@ def get_case(case_id: int, request: Request, user: User = Depends(current_user),
 @router.post("/{case_id}/answers")
 def answer(case_id: int, body: AnswersIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c, profile = _case(db, user, case_id), _profile(db, user)
+    if c.status == "analyzed":
+        raise HTTPException(409, "Case is already analyzed")
     data = dec(c.data_enc)
     data["qa"] += [a.model_dump() for a in body.answers]
     text = " . ".join(a.answer + (f" {a.question}" if AFFIRMATIVE.match(a.answer) else "") for a in body.answers)
@@ -183,7 +186,7 @@ def report_pdf(case_id: int, request: Request, user: User = Depends(current_user
     if not result:
         raise HTTPException(400, "Run the analysis first")
     audit(db, user.id, "report_export", f"case:{c.id}", request)
-    return Response(build_pdf(result, c.id), media_type="application/pdf",
+    return Response(build_pdf(result, c.id, dec(c.clinician_review_enc)), media_type="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="health-report-{c.id}.pdf"'})
 
 

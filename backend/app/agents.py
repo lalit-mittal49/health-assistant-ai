@@ -14,7 +14,7 @@ from langgraph.graph import END, StateGraph
 
 from . import diet, emergency, llm, medication, rag
 from .knowledge import case_text, condition_map, patient_facts
-from .schemas import ConditionAnalysis, SymptomSummary
+from .schemas import ConditionAnalysis, DiagnosticReportSchema, SymptomSummary
 from .triage import score_conditions
 
 LEVELS = ["low", "moderate", "high", "emergency"]
@@ -222,7 +222,7 @@ def finalize(state: State) -> State:
     profile, case = state["profile"], state["case"]
     used = {r for c in state["analysis"]["conditions"] for r in c.get("reference_ids", [])}
     refs = [{"id": e["id"], "title": e["title"], "source": e["source"]} for e in state["evidence"] if e["id"] in used or not used]
-    state["result"] = {
+    raw_result = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "engine": {"llm": llm.active_provider(), "rag": rag.mode()},
         "patient": patient_facts(profile, ("name", "age", "sex", "conditions", "allergies", "medications", "pregnant", "diet_preference")),
@@ -236,6 +236,7 @@ def finalize(state: State) -> State:
         "medication": state.get("medication"), "diet": state.get("diet"),
         "references": refs, "agents": state.get("trace", []), "disclaimer": DISCLAIMER,
     }
+    state["result"] = DiagnosticReportSchema.model_validate(raw_result).model_dump()
     return state
 
 

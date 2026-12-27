@@ -11,6 +11,19 @@ TIME = r"^([01]\d|2[0-3]):[0-5]\d$"
 class RegisterIn(BaseModel):
     email: str = Field(min_length=5, max_length=255, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str = Field(min_length=8, max_length=128)
+    role: Literal["patient", "clinician", "admin"] = "patient"
+    invite_code: str = Field(default="", max_length=64)
+
+
+class RoleUpdateIn(BaseModel):
+    role: Literal["patient", "clinician", "admin"]
+
+
+class ClinicianReviewIn(BaseModel):
+    decision: Literal["approved", "modified", "escalated"]
+    clinical_notes: str = Field(min_length=3, max_length=2000)
+    verified_diagnosis: str = Field(default="", max_length=200)
+    medication_adjustments: str = Field(default="", max_length=1000)
 
 
 class LoginIn(BaseModel):
@@ -119,3 +132,56 @@ class SymptomSummary(BaseModel):
     key_symptoms: list[str]
     timeline: str = ""
     notable_negatives: list[str] = []
+
+
+# ---------- Universal Final Report Schema ----------
+
+class ReportEngineInfo(BaseModel):
+    llm: str
+    rag: str
+
+
+class ReportSymptomsInfo(BaseModel):
+    complaint: str | None = ""
+    duration: str | None = ""
+    severity: int | None = None
+    other: str | None = ""
+    key_symptoms: list[str] = []
+    negatives: list[str] = []
+
+
+class ReportRiskInfo(BaseModel):
+    level: Literal["low", "moderate", "high", "emergency"]
+    reasons: list[str]
+    advice: str
+
+
+class ReportAgentTrace(BaseModel):
+    agent: str
+    note: str
+
+
+class ReportReference(BaseModel):
+    id: str
+    title: str
+    source: str
+
+
+class DiagnosticReportSchema(BaseModel):
+    """Universal schema validating every finalized healthcare report before persistence/export."""
+    generated_at: str
+    engine: ReportEngineInfo
+    patient: dict
+    symptoms: ReportSymptomsInfo
+    follow_up: list[dict] = []
+    labs: list[dict] = []
+    abnormal_labs: list[dict] = []
+    lab_summary: list[str] = []
+    analysis: ConditionAnalysis
+    risk: ReportRiskInfo
+    emergency: dict | None = None
+    medication: dict | None = None
+    diet: dict | None = None
+    references: list[ReportReference] = []
+    agents: list[ReportAgentTrace] = []
+    disclaimer: str

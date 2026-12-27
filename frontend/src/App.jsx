@@ -8,6 +8,7 @@ import NewCase from './pages/NewCase.jsx'
 import CaseFlow from './pages/CaseFlow.jsx'
 import EmergencyPage from './pages/EmergencyPage.jsx'
 import Privacy from './pages/Privacy.jsx'
+import ClinicianPortal from './pages/ClinicianPortal.jsx'
 
 const AuthCtx = createContext(null)
 export const useAuth = () => useContext(AuthCtx)
@@ -15,7 +16,14 @@ export const useAuth = () => useContext(AuthCtx)
 function Protected({ children, needProfile = true }) {
   const { user } = useAuth()
   if (!user) return <Navigate to="/login" replace />
-  if (needProfile && !user.has_profile) return <Navigate to="/profile" replace />
+  if (needProfile && user.role !== 'clinician' && user.role !== 'admin' && !user.has_profile) return <Navigate to="/profile" replace />
+  return children
+}
+
+function ClinicianOnly({ children }) {
+  const { user } = useAuth()
+  if (!user) return <Navigate to="/login" replace />
+  if (user.role !== 'clinician' && user.role !== 'admin') return <Navigate to="/" replace />
   return children
 }
 
@@ -40,6 +48,7 @@ export default function App() {
           <NavLink to="/" className="logo"><span className="logo-mark">+</span> HealthAssist AI</NavLink>
           <nav className="nav">
             {user && <>
+              {(user.role === 'clinician' || user.role === 'admin') && <NavLink to="/clinician">Clinician Portal</NavLink>}
               <NavLink to="/" end>Home</NavLink>
               <NavLink to="/new">New check</NavLink>
               <NavLink to="/profile">Profile</NavLink>
@@ -57,6 +66,7 @@ export default function App() {
         <Route path="/privacy" element={<Protected needProfile={false}><Privacy /></Protected>} />
         <Route path="/new" element={<Protected><NewCase /></Protected>} />
         <Route path="/cases/:id" element={<Protected><CaseFlow /></Protected>} />
+        <Route path="/clinician" element={<ClinicianOnly><ClinicianPortal /></ClinicianOnly>} />
         <Route path="/" element={<Protected><Dashboard /></Protected>} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>

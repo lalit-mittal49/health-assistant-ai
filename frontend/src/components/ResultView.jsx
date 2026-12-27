@@ -44,6 +44,18 @@ export default function ResultView({ caseData, onRerun, busy }) {
         <p className="small muted">{r.disclaimer} · Engine: {r.engine.llm === 'offline' ? 'built-in rules' : r.engine.llm} + {r.engine.rag} search</p>
       </div>
 
+      {caseData.clinician_review && (
+        <div className="card alert ok" style={{ borderLeft: '6px solid var(--ok)' }}>
+          <div className="row spread">
+            <b>Clinician Review: {caseData.clinician_review.decision.toUpperCase()}</b>
+            <span className="small muted">Verified by {caseData.clinician_review.reviewer_email}</span>
+          </div>
+          {caseData.clinician_review.verified_diagnosis && <p className="small" style={{ margin: '.3rem 0' }}><b>Clinical impression:</b> {caseData.clinician_review.verified_diagnosis}</p>}
+          <p className="small" style={{ margin: '.3rem 0' }}><b>Notes:</b> {caseData.clinician_review.clinical_notes}</p>
+          {caseData.clinician_review.medication_adjustments && <p className="small" style={{ margin: '.3rem 0' }}><b>Medication guidance:</b> {caseData.clinician_review.medication_adjustments}</p>}
+        </div>
+      )}
+
       <div className="tabs no-print">
         {tabs.map(([k, l]) => <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{l}</button>)}
       </div>

@@ -9,13 +9,14 @@ from sqlalchemy.orm import Session
 
 from . import emergency, llm, pricing, rag
 from .config import BASE_DIR, get_settings
-from .db import Base, engine, get_db
+from .db import Base, engine, ensure_schema_migrations, get_db
 from .models import User
-from .routers import auth, cases
+from .routers import auth, cases, clinician
 from .security import current_user
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 Base.metadata.create_all(engine)
+ensure_schema_migrations(engine)
 
 app = FastAPI(title="AI Healthcare Diagnosis & Medication Assistance", version="1.0")
 app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins.split(","),
@@ -35,6 +36,7 @@ async def security_headers(request, call_next):
 
 app.include_router(auth.router)
 app.include_router(cases.router)
+app.include_router(clinician.router)
 
 
 @app.on_event("startup")

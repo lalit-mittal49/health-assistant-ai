@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     secret_key: str = ""
     fernet_key: str = ""
     token_minutes: int = 60
+    clinician_invite_code: str = "CLINICIAN-2026"
+    admin_invite_code: str = "ADMIN-2026"
 
     # auto = Gemini if its key is set, else Groq, else offline rules
     llm_provider: str = "auto"
